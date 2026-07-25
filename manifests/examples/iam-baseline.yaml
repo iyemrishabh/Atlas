@@ -1,0 +1,24 @@
+component:
+  name: iam-baseline
+  version: "1.0.0"
+  description: "IAM baseline roles and policies for Atlas-managed accounts"
+
+dependsOn: []
+
+deployment:
+  engine: cloudformation
+  template: "s3://atlas-templates/global/iam-baseline/v1.0.0/template.yaml"
+  parameters:
+    AdminRoleName: "atlas-admin"
+    ReadOnlyRoleName: "atlas-readonly"
+
+regions:
+  - us-east-1
+  - eu-west-1
+  - ap-south-1
+  - us-west-2
+
+environments:
+  - dev
+  - test
+  - prod

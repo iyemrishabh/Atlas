@@ -1,0 +1,25 @@
+component:
+  name: networking
+  version: "1.0.0"
+  description: "VPC, subnets, and network configuration"
+
+dependsOn:
+  - iam-baseline
+
+deployment:
+  engine: cloudformation
+  template: "s3://atlas-templates/global/networking/v1.0.0/template.yaml"
+  parameters:
+    VpcCidr: "10.0.0.0/16"
+    EnableFlowLogs: "true"
+
+regions:
+  - us-east-1
+  - eu-west-1
+  - ap-south-1
+  - us-west-2
+
+environments:
+  - dev
+  - test
+  - prod

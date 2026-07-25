@@ -1,0 +1,26 @@
+component:
+  name: logging
+  version: "1.0.0"
+  description: "Centralized CloudWatch Logs and S3 log archival"
+
+dependsOn:
+  - iam-baseline
+  - networking
+
+deployment:
+  engine: cloudformation
+  template: "s3://atlas-templates/cost-optimization/logging/v1.0.0/template.yaml"
+  parameters:
+    LogRetentionDays: "365"
+    ArchiveBucket: "atlas-logs-archive"
+
+regions:
+  - us-east-1
+  - eu-west-1
+  - ap-south-1
+  - us-west-2
+
+environments:
+  - dev
+  - test
+  - prod

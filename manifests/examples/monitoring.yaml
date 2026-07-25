@@ -1,0 +1,26 @@
+component:
+  name: monitoring
+  version: "1.0.0"
+  description: "CloudWatch alarms and dashboards for cost monitoring"
+
+dependsOn:
+  - iam-baseline
+  - networking
+
+deployment:
+  engine: cloudformation
+  template: "s3://atlas-templates/cost-optimization/monitoring/v1.0.0/template.yaml"
+  parameters:
+    AlertEmail: "cost-team@company.com"
+    RetentionDays: "90"
+
+regions:
+  - us-east-1
+  - eu-west-1
+  - ap-south-1
+  - us-west-2
+
+environments:
+  - dev
+  - test
+  - prod
