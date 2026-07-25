@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Cost Optimization - CloudWatch Cost Alarms Component'
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email address for cost anomaly alerts
+  RetentionDays:
+    Type: Number
+    Default: 90
+
+Resources:
+  CostLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/atlas/${AWS::StackName}"
+      RetentionInDays: !Ref RetentionDays
+
+  CostTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${AWS::StackName}-cost-topic"
+      Subscription:
+        - Endpoint: !Ref AlertEmail
+          Protocol: email
+
+  HighCostAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-estimated-charges"
+      AlarmDescription: "Triggers when monthly AWS charges exceed threshold"
+      MetricName: EstimatedCharges
+      Namespace: AWS/Billing
+      Statistic: Maximum
+      Period: 21600
+      EvaluationPeriods: 1
+      Threshold: 500
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref CostTopic
+
+Outputs:
+  TopicArn:
+    Value: !Ref CostTopic
+    Description: SNS Topic ARN for cost alerts

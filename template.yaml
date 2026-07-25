@@ -1,0 +1,415 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Atlas — Multi-LOB Infrastructure Deployment Orchestration Platform for AWS.
+  Automates cross-account infrastructure deployments across LOBs, accounts, environments, and regions.
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 256
+    Runtime: python3.10
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        ATLAS_LOBS_TABLE_NAME: !Ref LobsTable
+        ATLAS_ACCOUNT_REGISTRY_TABLE_NAME: !Ref AccountRegistryTable
+        ATLAS_COMPONENT_CATALOG_TABLE_NAME: !Ref ComponentCatalogTable
+        ATLAS_DEPLOYMENTS_TABLE_NAME: !Ref DeploymentsTable
+        ATLAS_DEPLOYMENT_TARGETS_TABLE_NAME: !Ref DeploymentTargetsTable
+        ATLAS_EVENT_BUS_NAME: !Ref AtlasEventBus
+
+Resources:
+
+  # ===========================================================================
+  # DYNAMODB TABLES
+  # ===========================================================================
+
+  LobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: atlas-lobs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: lob_id
+          AttributeType: S
+        - AttributeName: prefix
+          AttributeType: S
+      KeySchema:
+        - AttributeName: lob_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PrefixIndex
+          KeySchema:
+            - AttributeName: prefix
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  AccountRegistryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: atlas-account-registry
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: lob_id
+          AttributeType: S
+        - AttributeName: account_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: lob_id
+          KeyType: HASH
+        - AttributeName: account_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: AccountLookupIndex
+          KeySchema:
+            - AttributeName: account_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  ComponentCatalogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: atlas-component-catalog
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: lob_id
+          AttributeType: S
+        - AttributeName: component_name
+          AttributeType: S
+      KeySchema:
+        - AttributeName: lob_id
+          KeyType: HASH
+        - AttributeName: component_name
+          KeyType: RANGE
+
+  DeploymentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: atlas-deployments
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: deployment_id
+          AttributeType: S
+        - AttributeName: lob_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: deployment_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: LobDeploymentsIndex
+          KeySchema:
+            - AttributeName: lob_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  DeploymentTargetsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: atlas-deployment-targets
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: deployment_id
+          AttributeType: S
+        - AttributeName: target_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: deployment_id
+          KeyType: HASH
+        - AttributeName: target_key
+          KeyType: RANGE
+
+  # ===========================================================================
+  # EVENTBRIDGE BUS & RULES
+  # ===========================================================================
+
+  AtlasEventBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: atlas-events
+
+  AccountRegisteredRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: !Ref AtlasEventBus
+      EventPattern:
+        source:
+          - atlas
+        detail-type:
+          - AccountRegistered
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt AccountOnboardingFunction.Arn
+          Id: AccountOnboardingTarget
+
+  AccountOnboardingPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AccountOnboardingFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt AccountRegisteredRule.Arn
+
+  # ===========================================================================
+  # API GATEWAY
+  # ===========================================================================
+
+  AtlasApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors: "'*'"
+      Auth:
+        ApiKeyRequired: true
+
+  AtlasApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Name: atlas-default-key
+      Enabled: true
+
+  AtlasUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: atlas-default-usage-plan
+      ApiStages:
+        - ApiId: !Ref AtlasApi
+          Stage: prod
+      Throttle:
+        BurstLimit: 100
+        RateLimit: 50
+
+  AtlasUsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref AtlasApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref AtlasUsagePlan
+
+  # ===========================================================================
+  # LAMBDA FUNCTIONS
+  # ===========================================================================
+
+  LobApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.api.lob_handlers.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LobsTable
+      Events:
+        RegisterLob:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs
+            Method: POST
+        ListLobs:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs
+            Method: GET
+        GetLob:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}
+            Method: GET
+        UpdateLob:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}
+            Method: PATCH
+
+  AccountApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.api.account_handlers.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LobsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AccountRegistryTable
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref AtlasEventBus
+      Events:
+        RegisterAccount:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/accounts
+            Method: POST
+        ListAccounts:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/accounts
+            Method: GET
+        GetAccount:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/accounts/{account_id}
+            Method: GET
+        DeregisterAccount:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/accounts/{account_id}
+            Method: DELETE
+
+  ComponentApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.api.component_handlers.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LobsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ComponentCatalogTable
+      Events:
+        RegisterComponent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/components
+            Method: POST
+        ListComponents:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/components
+            Method: GET
+        GetComponent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/components/{component_name}
+            Method: GET
+        UpdateComponent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/components/{component_name}
+            Method: PUT
+        RetireComponent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/components/{component_name}
+            Method: DELETE
+
+  DeploymentApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.api.deployment_handlers.handler
+      Environment:
+        Variables:
+          ATLAS_STATE_MACHINE_ARN: !Ref DeploymentOrchestratorStateMachine
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref LobsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ComponentCatalogTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeploymentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeploymentTargetsTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt DeploymentOrchestratorStateMachine.Name
+      Events:
+        CreateDeployment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/deployments
+            Method: POST
+        ListDeployments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/deployments
+            Method: GET
+        GetDeployment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /lobs/{lob_id}/deployments/{deployment_id}
+            Method: GET
+        HealthCheck:
+          Type: Api
+          Properties:
+            RestApiId: !Ref AtlasApi
+            Path: /health
+            Method: GET
+            Auth:
+              ApiKeyRequired: false
+
+  AccountOnboardingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.events.account_trigger.handler
+      Environment:
+        Variables:
+          ATLAS_STATE_MACHINE_ARN: !Ref DeploymentOrchestratorStateMachine
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ComponentCatalogTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeploymentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeploymentTargetsTable
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt DeploymentOrchestratorStateMachine.Name
+
+  # ===========================================================================
+  # STEP FUNCTIONS STATE MACHINE
+  # ===========================================================================
+
+  DeploymentOrchestratorStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      DefinitionUri: infrastructure/statemachines/deployment.asl.json
+      DefinitionSubstitutions:
+        ExecuteComponentLambdaArn: !GetAtt ComponentDeployerFunction.Arn
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DeploymentsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - lambda:InvokeFunction
+              Resource: !GetAtt ComponentDeployerFunction.Arn
+
+  ComponentDeployerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: atlas.engine.executor.deploy_stack
+      Timeout: 900
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sts:AssumeRole
+              Resource: "arn:aws:iam::*:role/atlas-*-deployer"
+
+Outputs:
+  AtlasApiUrl:
+    Description: Base URL for Atlas REST API
+    Value: !Sub "https://${AtlasApi}.execute-api.${AWS::Region}.amazonaws.com/prod/"
+
+  AtlasEventBusArn:
+    Description: ARN of the Atlas EventBridge Event Bus
+    Value: !GetAtt AtlasEventBus.Arn

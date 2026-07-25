@@ -1,0 +1,49 @@
+name: Publish Component to Atlas
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    name: Validate, Upload Template & Register Component
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Lint CloudFormation Template
+        run: |
+          pip install cfn-lint
+          cfn-lint template.yaml
+
+      - name: Upload Template to S3
+        run: |
+          VERSION=$(git describe --tags --always)
+          s3_path="s3://atlas-templates/cost-optimization/monitoring-alarms/${VERSION}/template.yaml"
+          aws s3 cp template.yaml "${s3_path}"
+          echo "TEMPLATE_URL=${s3_path}" >> $GITHUB_ENV
+          echo "VERSION=${VERSION}" >> $GITHUB_ENV
+
+      - name: Notify Atlas API of Component Release
+        run: |
+          curl -X PUT "${{ secrets.ATLAS_API_URL }}/lobs/cost-optimization/components/monitoring-alarms" \
+            -H "x-api-key: ${{ secrets.ATLAS_API_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "version": "'"${VERSION}"'",
+              "template_url": "'"${TEMPLATE_URL}"'",
+              "parameters": {
+                "AlertEmail": "cost-alerts@company.com"
+              }
+            }'

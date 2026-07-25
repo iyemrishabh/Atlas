@@ -1,0 +1,154 @@
+{
+  "Comment": "Atlas Deployment Orchestrator State Machine — executes multi-LOB deployments in dependency-ordered parallel phases.",
+  "StartAt": "MarkDeploymentInProgress",
+  "States": {
+    "MarkDeploymentInProgress": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "atlas-deployments",
+        "Key": {
+          "deployment_id": {
+            "S.$": "$.deployment_id"
+          }
+        },
+        "UpdateExpression": "SET #status = :status, updated_at = :now",
+        "ExpressionAttributeNames": {
+          "#status": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":status": {
+            "S": "IN_PROGRESS"
+          },
+          ":now": {
+            "S.$": "$$.State.EnteredTime"
+          }
+        }
+      },
+      "Next": "ProcessPhases",
+      "ResultPath": null
+    },
+    "ProcessPhases": {
+      "Type": "Map",
+      "ItemsPath": "$.phases",
+      "ItemSelector": {
+        "phase.$": "$$.Map.Item.Value",
+        "deployment_id.$": "$.deployment_id",
+        "lob_id.$": "$.lob_id",
+        "lob_prefix.$": "$.lob_prefix",
+        "target_accounts.$": "$.target_accounts",
+        "environments.$": "$.environments",
+        "regions.$": "$.regions",
+        "component_version_overrides.$": "$.component_version_overrides"
+      },
+      "MaxConcurrency": 1,
+      "Iterator": {
+        "StartAt": "DeployComponentsInPhase",
+        "States": {
+          "DeployComponentsInPhase": {
+            "Type": "Map",
+            "ItemsPath": "$.phase.components",
+            "ItemSelector": {
+              "component_name.$": "$$.Map.Item.Value",
+              "deployment_id.$": "$.deployment_id",
+              "lob_id.$": "$.lob_id",
+              "lob_prefix.$": "$.lob_prefix",
+              "target_accounts.$": "$.target_accounts",
+              "environments.$": "$.environments",
+              "regions.$": "$.regions",
+              "component_version_overrides.$": "$.component_version_overrides"
+            },
+            "MaxConcurrency": 10,
+            "Iterator": {
+              "StartAt": "ExecuteComponentDeployment",
+              "States": {
+                "ExecuteComponentDeployment": {
+                  "Type": "Task",
+                  "Resource": "${ExecuteComponentLambdaArn}",
+                  "Retry": [
+                    {
+                      "ErrorEquals": [
+                        "Lambda.ServiceException",
+                        "Lambda.AWSLambdaException",
+                        "Lambda.SdkClientException"
+                      ],
+                      "IntervalSeconds": 2,
+                      "MaxAttempts": 3,
+                      "BackoffRate": 2.0
+                    }
+                  ],
+                  "Catch": [
+                    {
+                      "ErrorEquals": [
+                        "States.ALL"
+                      ],
+                      "ResultPath": "$.error",
+                      "Next": "RecordComponentFailure"
+                    }
+                  ],
+                  "End": true
+                },
+                "RecordComponentFailure": {
+                  "Type": "Task",
+                  "Resource": "arn:aws:states:::dynamodb:updateItem",
+                  "Parameters": {
+                    "TableName": "atlas-deployments",
+                    "Key": {
+                      "deployment_id": {
+                        "S.$": "$.deployment_id"
+                      }
+                    },
+                    "UpdateExpression": "ADD failed_targets :one SET #status = :status, updated_at = :now",
+                    "ExpressionAttributeNames": {
+                      "#status": "status"
+                    },
+                    "ExpressionAttributeValues": {
+                      ":one": {
+                        "N": "1"
+                      },
+                      ":status": {
+                        "S": "PARTIALLY_FAILED"
+                      },
+                      ":now": {
+                        "S.$": "$$.State.EnteredTime"
+                      }
+                    }
+                  },
+                  "End": true
+                }
+              }
+            },
+            "End": true
+          }
+        }
+      },
+      "Next": "MarkDeploymentSucceeded",
+      "ResultPath": null
+    },
+    "MarkDeploymentSucceeded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "atlas-deployments",
+        "Key": {
+          "deployment_id": {
+            "S.$": "$.deployment_id"
+          }
+        },
+        "UpdateExpression": "SET #status = :status, completed_at = :now, updated_at = :now",
+        "ExpressionAttributeNames": {
+          "#status": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":status": {
+            "S": "SUCCEEDED"
+          },
+          ":now": {
+            "S.$": "$$.State.EnteredTime"
+          }
+        }
+      },
+      "End": true
+    }
+  }
+}
