@@ -1,33 +1,23 @@
 name: Deploy Atlas to AWS
 
 on:
-  push:
-    branches:
-      - main
-      - develop
-      - 'release/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Environment'
+        required: true
+        default: 'eng'
+        type: choice
+        options:
+          - eng
+          - test
+          - prod
 
 permissions:
   id-token: write
   contents: read
 
 jobs:
-  determine-environment:
-    runs-on: ubuntu-latest
-    outputs:
-      env_name: ${{ steps.set-env.outputs.env_name }}
-    steps:
-      - name: Set Environment based on Branch
-        id: set-env
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo "env_name=prod" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == refs/heads/release/* ]]; then
-            echo "env_name=test" >> $GITHUB_OUTPUT
-          elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
-            echo "env_name=eng" >> $GITHUB_OUTPUT
-          fi
-
   test-and-lint:
     runs-on: ubuntu-latest
     steps:
@@ -52,9 +42,9 @@ jobs:
         run: pytest tests/ -v
 
   deploy:
-    needs: [determine-environment, test-and-lint]
+    needs: [test-and-lint]
     runs-on: ubuntu-latest
-    environment: ${{ needs.determine-environment.outputs.env_name }}
+    environment: ${{ github.event.inputs.environment }}
     
     steps:
       - uses: actions/checkout@v4
@@ -83,4 +73,4 @@ jobs:
           sam deploy \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
-            --config-env ${{ needs.determine-environment.outputs.env_name }}
+            --config-env ${{ github.event.inputs.environment }}
