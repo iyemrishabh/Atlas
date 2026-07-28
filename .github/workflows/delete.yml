@@ -36,6 +36,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
+      - name: Enforce Branch Restrictions
+        run: |
+          BRANCH="${{ github.ref }}"
+          ENV="${{ github.event.inputs.environment }}"
+          
+          if [[ "$ENV" == "prod" && "$BRANCH" != "refs/heads/main" ]]; then
+            echo "::error::Deletions in 'prod' are strictly restricted to the 'main' branch. (Attempted from $BRANCH)"
+            exit 1
+          fi
+          
+          if [[ "$ENV" == "test" && "$BRANCH" != "refs/heads/main" && "$BRANCH" != refs/heads/release/* ]]; then
+            echo "::error::Deletions in 'test' are restricted to 'main' or 'release/*' branches. (Attempted from $BRANCH)"
+            exit 1
+          fi
+
       - name: Setup AWS SAM CLI
         uses: aws-actions/setup-sam@v2
         with:

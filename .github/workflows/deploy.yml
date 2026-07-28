@@ -60,6 +60,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
+      - name: Enforce Branch Restrictions
+        run: |
+          BRANCH="${{ github.ref }}"
+          ENV="${{ github.event.inputs.environment }}"
+          
+          if [[ "$ENV" == "prod" && "$BRANCH" != "refs/heads/main" ]]; then
+            echo "::error::Deployments to 'prod' are strictly restricted to the 'main' branch. (Attempted from $BRANCH)"
+            exit 1
+          fi
+          
+          if [[ "$ENV" == "test" && "$BRANCH" != "refs/heads/main" && "$BRANCH" != refs/heads/release/* ]]; then
+            echo "::error::Deployments to 'test' are restricted to 'main' or 'release/*' branches. (Attempted from $BRANCH)"
+            exit 1
+          fi
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
