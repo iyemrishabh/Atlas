@@ -1,0 +1,18 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "atlas-stack"
+resolve_s3 = true
+s3_prefix = "atlas-stack"
+region = "us-east-1"
+confirm_changeset = false
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
+
+[dev.deploy.parameters]
+stack_name = "atlas-stack-dev"
+
+[staging.deploy.parameters]
+stack_name = "atlas-stack-staging"
+
+[prod.deploy.parameters]
+stack_name = "atlas-stack-prod"
