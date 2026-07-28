@@ -23,9 +23,9 @@ jobs:
           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
             echo "env_name=prod" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == refs/heads/release/* ]]; then
-            echo "env_name=staging" >> $GITHUB_OUTPUT
+            echo "env_name=test" >> $GITHUB_OUTPUT
           elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
-            echo "env_name=dev" >> $GITHUB_OUTPUT
+            echo "env_name=eng" >> $GITHUB_OUTPUT
           fi
 
   test-and-lint:

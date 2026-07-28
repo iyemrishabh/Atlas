@@ -8,11 +8,11 @@ region = "us-east-1"
 confirm_changeset = false
 capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND"
 
-[dev.deploy.parameters]
-stack_name = "atlas-stack-dev"
+[eng.deploy.parameters]
+stack_name = "atlas-stack-eng"
 
-[staging.deploy.parameters]
-stack_name = "atlas-stack-staging"
+[test.deploy.parameters]
+stack_name = "atlas-stack-test"
 
 [prod.deploy.parameters]
 stack_name = "atlas-stack-prod"
