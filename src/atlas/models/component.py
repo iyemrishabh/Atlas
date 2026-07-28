@@ -120,51 +120,16 @@ class Component(BaseModel):
 
     def to_dynamo_item(self) -> dict:
         """Serialize to a flat dict suitable for DynamoDB."""
-        return {
-            "lob_id": self.lob_id,
-            "component_name": self.name,
-            "version": self.version,
-            "description": self.description,
-            "scope": self.scope.value,
-            "dependencies": self.dependencies,
-            "template_url": self.template_url,
-            "parameters": dict(self.parameters),
-            "version_history": [
-                {
-                    "version": v.version,
-                    "template_url": v.template_url,
-                    "published_at": v.published_at.isoformat(),
-                }
-                for v in self.version_history
-            ],
-            "status": self.status.value,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-        }
+        item = self.model_dump(mode="json", exclude_none=True)
+        if "name" in item:
+            item["component_name"] = item.pop("name")
+        return item
 
     @classmethod
     def from_dynamo_item(cls, item: dict) -> Component:
         """Deserialize from a DynamoDB item."""
-        version_history = [
-            ComponentVersion(
-                version=v["version"],
-                template_url=v["template_url"],
-                published_at=datetime.fromisoformat(v["published_at"]),
-            )
-            for v in item.get("version_history", [])
-        ]
-
-        return cls(
-            lob_id=item["lob_id"],
-            name=item["component_name"],
-            version=item["version"],
-            description=item.get("description", ""),
-            scope=ComponentScope(item.get("scope", "LOB")),
-            dependencies=item.get("dependencies", []),
-            template_url=item["template_url"],
-            parameters=item.get("parameters", {}),
-            version_history=version_history,
-            status=ComponentStatus(item["status"]),
-            created_at=datetime.fromisoformat(item["created_at"]),
-            updated_at=datetime.fromisoformat(item["updated_at"]),
-        )
+        # Copy item to avoid mutating the original dict from DynamoDB
+        item_copy = dict(item)
+        if "component_name" in item_copy:
+            item_copy["name"] = item_copy.pop("component_name")
+        return cls.model_validate(item_copy)

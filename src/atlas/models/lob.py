@@ -73,31 +73,11 @@ class Lob(BaseModel):
         """Check if the LOB can accept new deployments."""
         return self.status == LobStatus.ACTIVE
 
-    def to_dynamo_item(self) -> dict[str, str]:
+    def to_dynamo_item(self) -> dict:
         """Serialize to a flat dict suitable for DynamoDB."""
-        return {
-            "lob_id": self.lob_id,
-            "prefix": self.prefix,
-            "display_name": self.display_name,
-            "owner_email": self.owner_email,
-            "cost_center": self.cost_center,
-            "status": self.status.value,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-            "metadata": dict(self.metadata),
-        }
+        return self.model_dump(mode="json", exclude_none=True)
 
     @classmethod
     def from_dynamo_item(cls, item: dict) -> Lob:
         """Deserialize from a DynamoDB item."""
-        return cls(
-            lob_id=item["lob_id"],
-            prefix=item["prefix"],
-            display_name=item["display_name"],
-            owner_email=item["owner_email"],
-            cost_center=item.get("cost_center", ""),
-            status=LobStatus(item["status"]),
-            created_at=datetime.fromisoformat(item["created_at"]),
-            updated_at=datetime.fromisoformat(item["updated_at"]),
-            metadata=item.get("metadata", {}),
-        )
+        return cls.model_validate(item)

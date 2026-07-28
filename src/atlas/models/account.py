@@ -109,40 +109,12 @@ class AccountRegistration(BaseModel):
 
     def to_dynamo_item(self) -> dict:
         """Serialize to a flat dict suitable for DynamoDB."""
-        item: dict = {
-            "lob_id": self.lob_id,
-            "account_id": self.account_id,
-            "account_alias": self.account_alias,
-            "account_type": self.account_type.value,
-            "environments": self.environments,
-            "regions": self.regions,
-            "status": self.status.value,
-            "registered_at": self.registered_at.isoformat(),
-            "metadata": dict(self.metadata),
-        }
-        if self.deployed_at is not None:
-            item["deployed_at"] = self.deployed_at.isoformat()
-        return item
+        return self.model_dump(mode="json", exclude_none=True)
 
     @classmethod
     def from_dynamo_item(cls, item: dict) -> AccountRegistration:
         """Deserialize from a DynamoDB item."""
-        deployed_at = None
-        if item.get("deployed_at"):
-            deployed_at = datetime.fromisoformat(item["deployed_at"])
-
-        return cls(
-            lob_id=item["lob_id"],
-            account_id=item["account_id"],
-            account_alias=item["account_alias"],
-            account_type=AccountType(item["account_type"]),
-            environments=item["environments"],
-            regions=item["regions"],
-            status=RegistrationStatus(item["status"]),
-            registered_at=datetime.fromisoformat(item["registered_at"]),
-            deployed_at=deployed_at,
-            metadata=item.get("metadata", {}),
-        )
+        return cls.model_validate(item)
 
 
 def _is_valid_aws_region(region: str) -> bool:

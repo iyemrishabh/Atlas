@@ -141,45 +141,9 @@ class DeploymentTarget(BaseModel):
 
     def to_dynamo_item(self) -> dict:
         """Serialize to a flat dict suitable for DynamoDB."""
-        item: dict = {
-            "deployment_id": self.deployment_id,
-            "target_key": self.target_key,
-            "lob_id": self.lob_id,
-            "account_id": self.account_id,
-            "environment": self.environment,
-            "region": self.region,
-            "component_name": self.component_name,
-            "component_version": self.component_version,
-            "status": self.status.value,
-        }
-        if self.stack_id:
-            item["stack_id"] = self.stack_id
-        if self.stack_name:
-            item["stack_name"] = self.stack_name
-        if self.error:
-            item["error"] = self.error
-        if self.started_at:
-            item["started_at"] = self.started_at.isoformat()
-        if self.completed_at:
-            item["completed_at"] = self.completed_at.isoformat()
-        return item
+        return self.model_dump(mode="json", exclude_none=True)
 
     @classmethod
     def from_dynamo_item(cls, item: dict) -> DeploymentTarget:
         """Deserialize from a DynamoDB item."""
-        return cls(
-            deployment_id=item["deployment_id"],
-            target_key=item["target_key"],
-            lob_id=item["lob_id"],
-            account_id=item["account_id"],
-            environment=item["environment"],
-            region=item["region"],
-            component_name=item["component_name"],
-            component_version=item.get("component_version", ""),
-            status=TargetStatus(item["status"]),
-            stack_id=item.get("stack_id"),
-            stack_name=item.get("stack_name"),
-            error=item.get("error"),
-            started_at=datetime.fromisoformat(item["started_at"]) if item.get("started_at") else None,
-            completed_at=datetime.fromisoformat(item["completed_at"]) if item.get("completed_at") else None,
-        )
+        return cls.model_validate(item)

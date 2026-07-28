@@ -131,50 +131,9 @@ class Deployment(BaseModel):
 
     def to_dynamo_item(self) -> dict:
         """Serialize to a flat dict suitable for DynamoDB."""
-        item: dict = {
-            "deployment_id": self.deployment_id,
-            "lob_id": self.lob_id,
-            "status": self.status.value,
-            "trigger": self.trigger.value,
-            "target_accounts": self.target_accounts,
-            "components": self.components,
-            "component_version_overrides": dict(self.component_version_overrides),
-            "environments": self.environments,
-            "regions": self.regions,
-            "total_targets": self.total_targets,
-            "succeeded_targets": self.succeeded_targets,
-            "failed_targets": self.failed_targets,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-        }
-        if self.step_function_execution_arn:
-            item["step_function_execution_arn"] = self.step_function_execution_arn
-        if self.completed_at:
-            item["completed_at"] = self.completed_at.isoformat()
-        return item
+        return self.model_dump(mode="json", exclude_none=True)
 
     @classmethod
     def from_dynamo_item(cls, item: dict) -> Deployment:
         """Deserialize from a DynamoDB item."""
-        completed_at = None
-        if item.get("completed_at"):
-            completed_at = datetime.fromisoformat(item["completed_at"])
-
-        return cls(
-            deployment_id=item["deployment_id"],
-            lob_id=item["lob_id"],
-            status=DeploymentStatus(item["status"]),
-            trigger=DeploymentTrigger(item["trigger"]),
-            target_accounts=item["target_accounts"],
-            components=item["components"],
-            component_version_overrides=item.get("component_version_overrides", {}),
-            environments=item["environments"],
-            regions=item["regions"],
-            total_targets=item.get("total_targets", 0),
-            succeeded_targets=item.get("succeeded_targets", 0),
-            failed_targets=item.get("failed_targets", 0),
-            step_function_execution_arn=item.get("step_function_execution_arn"),
-            created_at=datetime.fromisoformat(item["created_at"]),
-            updated_at=datetime.fromisoformat(item["updated_at"]),
-            completed_at=completed_at,
-        )
+        return cls.model_validate(item)
