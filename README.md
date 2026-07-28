@@ -24,6 +24,55 @@ Atlas automates infrastructure deployment across multiple AWS accounts for multi
 | State | Amazon DynamoDB |
 | Execution | AWS CloudFormation |
 
+## Prerequisites
+
+Before deploying Atlas, ensure you have the following:
+
+### AWS Account
+
+Atlas is designed and tested using an AWS **Pay-As-You-Go** account.
+
+#### Recommended Setup
+
+- AWS Pay-As-You-Go Account
+- AWS Organizations enabled
+- IAM Identity Center enabled
+- Four AWS accounts:
+  - Management
+  - ENG
+  - TEST
+  - PROD
+
+> **Note**
+> Atlas follows an enterprise multi-account architecture. Creating or joining an AWS Organization may affect Free Tier eligibility according to AWS's current policies. This project assumes a pay-as-you-go billing model.
+
+### Estimated Cost
+
+Atlas is designed to minimize AWS costs by using serverless services wherever possible.
+
+Primary AWS services used include:
+
+- AWS Organizations
+- IAM Identity Center
+- CloudFormation
+- Lambda
+- API Gateway
+- EventBridge
+- DynamoDB
+- S3
+- CloudWatch
+- Systems Manager Parameter Store
+
+For development and demonstrations, resources can be deleted after use to minimize ongoing costs.
+
+### Cost Recommendation
+
+Before deploying Atlas, create:
+
+- AWS Budget ($5–$10/month)
+- AWS Cost Anomaly Detection
+- Billing Alerts
+
 ## Quick Start
 
 ```bash
