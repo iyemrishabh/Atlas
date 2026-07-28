@@ -12,6 +12,17 @@ on:
           - eng
           - test
           - prod
+      region:
+        description: 'Target AWS Region'
+        required: true
+        default: 'us-east-1'
+        type: choice
+        options:
+          - us-east-1
+          - us-east-2
+          - us-west-2
+          - eu-west-1
+          - ap-south-1
 
 permissions:
   id-token: write
@@ -63,7 +74,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: ${{ github.event.inputs.region }}
 
       - name: SAM Build
         run: sam build
@@ -73,4 +84,5 @@ jobs:
           sam deploy \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
-            --config-env ${{ github.event.inputs.environment }}
+            --config-env ${{ github.event.inputs.environment }} \
+            --region ${{ github.event.inputs.region }}
