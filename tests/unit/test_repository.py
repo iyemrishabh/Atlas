@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from atlas.models.lob import Lob, LobStatus
-from atlas.state.repository import LobRepository, DeploymentRepository
-from atlas.common.exceptions import LobNotFoundError, DeploymentNotFoundError
+from atlas.common.exceptions import DeploymentNotFoundError, LobNotFoundError
+from atlas.models.lob import Lob
+from atlas.state.repository import DeploymentRepository, LobRepository
 
 
 def test_repository_lob_operations(mock_dynamodb: None) -> None:

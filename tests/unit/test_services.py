@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import boto3
 import pytest
-from moto import mock_aws
 
-from atlas.common.config import get_config
 from atlas.common.exceptions import (
     AccountAlreadyRegisteredError,
     LobAlreadyExistsError,
@@ -16,8 +13,6 @@ from atlas.models.account import AccountType
 from atlas.registry.account_service import AccountService
 from atlas.registry.catalog_service import CatalogService
 from atlas.registry.lob_service import LobService
-
-
 
 
 def test_lob_service_register_and_get(mock_dynamodb: None) -> None:

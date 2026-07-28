@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from atlas.engine.executor import CloudFormationExecutor
 
 
@@ -25,7 +23,7 @@ def test_executor_deploy_stack_create(mock_boto3_client) -> None:
     mock_cf.exceptions.ClientError = ClientError
     mock_cf.describe_stacks.side_effect = ClientError({"Error": {"Code": "ValidationError"}}, "DescribeStacks")
     mock_cf.create_stack.return_value = {"StackId": "arn:aws:cloudformation:us-east-1:111:stack/test-stack/123"}
-    
+
     def boto3_client_side_effect(service, **kwargs):
         if service == "sts":
             return mock_sts
@@ -51,7 +49,7 @@ def test_executor_deploy_stack_create(mock_boto3_client) -> None:
     assert result["stack_id"] == "arn:aws:cloudformation:us-east-1:111:stack/test-stack/123"
     mock_sts.assume_role.assert_called_once()
     mock_cf.create_stack.assert_called_once()
-    
+
     create_kwargs = mock_cf.create_stack.call_args[1]
     assert create_kwargs["StackName"] == "test-vpc-dev"
     assert create_kwargs["Parameters"] == [{"ParameterKey": "VpcCidr", "ParameterValue": "10.0.0.0/16"}]
@@ -73,7 +71,7 @@ def test_executor_deploy_stack_update(mock_boto3_client) -> None:
         "Stacks": [{"StackName": "test-vpc-dev", "StackStatus": "CREATE_COMPLETE"}]
     }
     mock_cf.update_stack.return_value = {"StackId": "arn:aws:cloudformation:us-east-1:111:stack/test-stack/123"}
-    
+
     def boto3_client_side_effect(service, **kwargs):
         if service == "sts":
             return mock_sts
