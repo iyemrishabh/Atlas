@@ -96,10 +96,10 @@ def test_deployment_handler_create():
     }
 
     with patch("atlas.api.deployment_handlers.WorkflowOrchestrator") as mock_workflow, \
-         patch("atlas.api.deployment_handlers.LobService") as mock_lob, \
-         patch("atlas.api.deployment_handlers.CatalogService") as mock_cat, \
+         patch("atlas.api.deployment_handlers.LobService"), \
+         patch("atlas.api.deployment_handlers.CatalogService"), \
          patch("atlas.api.deployment_handlers.DeploymentPlanner") as mock_planner, \
-         patch("atlas.api.deployment_handlers.DeploymentRepository") as mock_repo, \
+         patch("atlas.api.deployment_handlers.DeploymentRepository"), \
          patch("atlas.api.deployment_handlers.generate_deployment_id", return_value="deploy-123"):
 
         mock_instance = mock_workflow.return_value
